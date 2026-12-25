@@ -56,6 +56,24 @@ async def init_mcp_server(workspace_client: WorkspaceClient):
     )
 
 
+# SAP Bank Master Migration Assistant Genie space - the agent's data tool.
+# Every data question about the BNKA bank master migration is delegated here;
+# Genie writes and runs the SQL itself. Access is granted in databricks.yml
+# (genie_space resource with CAN_RUN).
+GENIE_SPACE_ID = os.getenv("SAP_BANK_GENIE_SPACE_ID", "01f1fad8fc3b12dd9c54216f2b075e07")
+
+
+async def init_genie_server(workspace_client: WorkspaceClient):
+    return McpServer(
+        url=build_mcp_url(
+            f"/api/2.0/mcp/genie/{GENIE_SPACE_ID}", workspace_client=workspace_client
+        ),
+        name="SAP Bank Master Migration Assistant (Genie)",
+        workspace_client=workspace_client,
+        timeout=60.0,  # Genie SQL can take a while; the 20s default is too tight
+    )
+
+
 async def connect_healthy_mcp_servers(
     stack: AsyncExitStack, servers: list[McpServer]
 ) -> tuple[list[McpServer], list[str]]:
@@ -83,10 +101,28 @@ async def connect_healthy_mcp_servers(
     return healthy, unavailable
 
 
+ORCHESTRATOR_INSTRUCTIONS = """You are the SAP Bank Master migration orchestrator.
+You answer questions about the BNKA bank master migration.
+
+Rules:
+1. For every data question, call the tool from the "SAP Bank Master Migration
+   Assistant (Genie)" MCP server with a single, clear, self-contained
+   natural-language question. Genie writes and runs the SQL itself - do NOT
+   include SQL in the question.
+2. If the answer is unclear or incomplete, ask Genie at most 2 follow-up
+   questions.
+3. Report concrete numbers exactly as Genie returns them; never invent counts.
+4. If a Genie call fails, tell the user plainly what failed.
+5. Cite migration status categories (MIGRATED / READY / FAILED / EXCLUDED /
+   BLOCKED) exactly as returned.
+6. Keep answers concise.
+"""
+
+
 def create_agent(mcp_servers: list[McpServer] | None = None) -> Agent:
     return Agent(
-        name="Agent",
-        instructions="You are a helpful assistant.",
+        name="sap-bank-master-orchestrator",
+        instructions=ORCHESTRATOR_INSTRUCTIONS,
         model=LLM_MODEL,
         tools=[get_current_time],
         mcp_servers=mcp_servers or [],
@@ -107,7 +143,10 @@ async def invoke_handler(request: ResponsesAgentRequest) -> ResponsesAgentRespon
     # WorkspaceClient() uses service principal credentials; use get_user_workspace_client()
     # for on-behalf-of user authentication.
     async with AsyncExitStack() as stack:
-        agent = create_agent()
+        servers, unavailable = await connect_healthy_mcp_servers(
+            stack, [await init_genie_server(WorkspaceClient())]
+        )
+        agent = create_agent(mcp_servers=servers)
         messages = normalize_history_items([i.model_dump() for i in request.input])
         result = await Runner.run(agent, messages)
         return ResponsesAgentResponse(output=[item.to_input_item() for item in result.new_items])
@@ -129,7 +168,10 @@ async def stream_handler(
     # WorkspaceClient() uses service principal credentials; use get_user_workspace_client()
     # for on-behalf-of user authentication.
     async with AsyncExitStack() as stack:
-        agent = create_agent()
+        servers, unavailable = await connect_healthy_mcp_servers(
+            stack, [await init_genie_server(WorkspaceClient())]
+        )
+        agent = create_agent(mcp_servers=servers)
         messages = normalize_history_items([i.model_dump() for i in request.input])
         result = Runner.run_streamed(agent, input=messages)
 
