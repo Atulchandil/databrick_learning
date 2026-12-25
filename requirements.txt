@@ -1,0 +1,19 @@
+# Agent Bricks CLI (correct PyPI name; scaffolds and runs agent projects)
+databricks-agentbricks
+
+# OpenAI Agents SDK (framework for the openai template)
+openai-agents
+openai
+
+# Databricks SDK - auth and access to workspace resources (models, tools)
+databricks-sdk
+
+# Tracing / observability for agent runs
+mlflow
+mlflow[databricks]
+
+# Config and utilities
+python-dotenv
+pydantic
+httpx
+requests

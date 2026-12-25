@@ -1,0 +1,99 @@
+bundle:
+  name: agent_openai_agents_sdk
+
+# Environment-specific values - override per target below (qa, prod, ...).
+# The agent code reads SAP_BANK_GENIE_SPACE_ID (agent_server/agent.py), so the
+# deployed app always points at the Genie space of the environment it targets.
+variables:
+  genie_space_id:
+    description: Genie space ID of the SAP Bank Master Migration Assistant
+    default: '01f1fad8fc3b12dd9c54216f2b075e07'   # dev
+  genie_space_name:
+    description: Display name of the Genie space resource
+    default: 'SAP Bank Master Migration Assistant'
+  llm_endpoint_name:
+    description: Model serving endpoint the agent uses (LLM_MODEL env)
+    default: 'databricks-meta-llama-3-3-70b-instruct'
+
+resources:
+  apps:
+    agent_openai_agents_sdk:
+      name: "agent-openai-agents-sdk"
+      description: "OpenAI Agents SDK agent application"
+      source_code_path: ./
+      config:
+        command: ["uv", "run", "start-app"]
+        env:
+          - name: MLFLOW_TRACKING_URI
+            value: "databricks"
+          - name: MLFLOW_REGISTRY_URI
+            value: "databricks-uc"
+          - name: API_PROXY
+            value: "http://localhost:8000/invocations"
+          - name: CHAT_APP_PORT
+            value: "3000"
+          - name: CHAT_PROXY_TIMEOUT_SECONDS
+            value: "300"
+          - name: MLFLOW_EXPERIMENT_ID
+            value_from: "experiment"
+          - name: LLM_MODEL
+            value_from: "llm-endpoint"
+          - name: SAP_BANK_GENIE_SPACE_ID
+            value: "${var.genie_space_id}"
+
+      # Resources which this app has access to
+      resources:
+        - name: 'experiment'
+          experiment:
+            experiment_id: ""
+            permission: 'CAN_MANAGE'
+
+        # NOTE: grants the app's service principal CAN_QUERY on the LLM endpoint so
+        # the deployed app (and UI-created apps via manifest.yaml) can call the model
+        # without a manual grant. The agent reads its model from this resource
+        # (LLM_MODEL), so to change the model, change the name below.
+        - name: 'llm-endpoint'
+          serving_endpoint:
+            name: '${var.llm_endpoint_name}'
+            permission: 'CAN_QUERY'
+
+        # SAP Bank Master Migration Assistant Genie space - the agent's data tool.
+        # The agent's Genie MCP server points at this space (agent_server/agent.py).
+        - name: 'sap_bank_master_genie'
+          genie_space:
+            name: '${var.genie_space_name}'
+            space_id: '${var.genie_space_id}'
+            permission: 'CAN_RUN'
+
+targets:
+  dev:
+    mode: development
+    default: true
+    # workspace:
+    #   host: https://...
+
+  qa:
+    mode: production
+    # workspace:
+    #   host: https://...
+    variables:
+      genie_space_id: '<QA-GENIE-SPACE-ID>'
+      genie_space_name: 'SAP Bank Master Migration Assistant (QA)'
+      llm_endpoint_name: 'databricks-meta-llama-3-3-70b-instruct'
+    resources:
+      apps:
+        agent_openai_agents_sdk:
+          name: agent-openai-agents-sdk-qa
+
+  prod:
+    mode: production
+    # workspace:
+    #   host: https://...
+    variables:
+      genie_space_id: '<PROD-GENIE-SPACE-ID>'
+      genie_space_name: 'SAP Bank Master Migration Assistant (PROD)'
+      llm_endpoint_name: 'databricks-meta-llama-3-3-70b-instruct'
+    resources:
+      apps:
+        agent_openai_agents_sdk:
+          name: agent-openai-agents-sdk
