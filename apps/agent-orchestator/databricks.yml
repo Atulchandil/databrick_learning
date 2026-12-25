@@ -42,11 +42,13 @@ resources:
             value: "${var.genie_space_id}"
 
       # Resources which this app has access to
+      # MLflow experiment for agent traces - created by the Build UI when the
+      # app was made (same id the live app uses via MLFLOW_EXPERIMENT_ID).
       resources:
         - name: 'experiment'
           experiment:
-            experiment_id: ""
-            permission: 'CAN_MANAGE'
+            experiment_id: "4450151317111804"
+            permission: 'CAN_EDIT'
 
         # NOTE: grants the app's service principal CAN_QUERY on the LLM endpoint so
         # the deployed app (and UI-created apps via manifest.yaml) can call the model
