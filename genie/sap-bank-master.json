@@ -1,0 +1,62 @@
+{
+  "display_name": "SAP Bank Master Migration Assistant",
+  "warehouse_id": "a2dc540fdf1a3941",
+  "etag": "W/\"3ced62d1bd1da52a0202b8313a1cda4407b057dfad06e9ed632447bf0e03c873\"",
+  "exported_from": "dev workspace, 2026-12-25",
+  "definition": {
+    "resources": {
+      "tables": [
+        { "identifier": "sap_bank_migration.bronze.bnka_extract" },
+        { "identifier": "sap_bank_migration.config.approvals" },
+        { "identifier": "sap_bank_migration.config.check_bank_group" },
+        { "identifier": "sap_bank_migration.config.check_bank_key_format" },
+        { "identifier": "sap_bank_migration.config.check_t005_country" },
+        { "identifier": "sap_bank_migration.config.field_mapping" },
+        { "identifier": "sap_bank_migration.config.ontology_edge" },
+        { "identifier": "sap_bank_migration.config.ontology_node" },
+        { "identifier": "sap_bank_migration.config.validation_rule" },
+        { "identifier": "sap_bank_migration.config.value_map" },
+        { "identifier": "sap_bank_migration.gold.dq_scorecard" },
+        { "identifier": "sap_bank_migration.gold.migration_status" },
+        { "identifier": "sap_bank_migration.gold.readiness" },
+        { "identifier": "sap_bank_migration.gold.s4_bank" },
+        { "identifier": "sap_bank_migration.silver.bank_master" },
+        { "identifier": "sap_bank_migration.silver.dq_results" },
+        { "identifier": "sap_bank_migration.silver.validation_log" }
+      ]
+    },
+    "instructions": {
+      "text_instruction": {
+        "id": "a8ce436ae476473cb31f010da4ae52a3",
+        "content": "Domain: SAP ECC to S/4HANA Bank Master migration. Answer in 2-4 short sentences; lead with the number. Do not list more than 10 rows unless asked. Always say which table the answer came from.Record state lives in sap_bank_migration.gold.migration_status.migration_status: MIGRATED = already created in S/4 (loaded); READY = valid and waiting to be loaded (this is what 'ready to load' means); FAILED = valid data but the load failed with a technical error; BLOCKED = failed data-quality validation, must be fixed first; EXCLUDED = out of scope. 'Ready to load' must NEVER be answered from gold.readiness (that table is a cumulative funnel, where stage Loaded means already loaded).Invalid records = sap_bank_migration.silver.bank_master.record_status = 'INVALID'. Failed rules for a record are in sap_bank_migration.silver.validation_log where result = 'FAIL'; rule pass rates are in sap_bank_migration.gold.dq_scorecard. Use the latest run_id only unless the user asks for history.Only approved rules (validation_rule.status = 'ACTIVE') are enforced; status PENDING means awaiting human approval."
+      },
+      "example_question_sqls": [
+        {
+          "id": "2099f603a040452ca922b85370d9cb66",
+          "question": "How many records are ready to load?",
+          "sql": "SELECT COUNT(*) AS ready_to_load FROM sap_bank_migration.gold.migration_status WHERE migration_status = 'READY'"
+        },
+        {
+          "id": "236f61c495bc40a2993d4d5c6219b5d6",
+          "question": "How many records are in each migration status?",
+          "sql": "SELECT migration_status, COUNT(*) AS records FROM sap_bank_migration.gold.migration_status GROUP BY migration_status ORDER BY records DESC"
+        },
+        {
+          "id": "336451db966a46d4a42b6aba06852428",
+          "question": "What is blocking migration? Summarise by category.",
+          "sql": "SELECT migration_status, last_error, COUNT(*) AS records FROM sap_bank_migration.gold.migration_status WHERE migration_status IN ('FAILED','BLOCKED') GROUP BY migration_status, last_error ORDER BY records DESC"
+        },
+        {
+          "id": "430a6e81546f4138a559808d3931dba9",
+          "question": "Which validation rules fail the most?",
+          "sql": "SELECT rule_id, rule_name, severity, failed, pass_rate_pct FROM sap_bank_migration.gold.dq_scorecard ORDER BY CAST(failed AS INT) DESC"
+        },
+        {
+          "id": "786ab6f5acbe461ebd8b590677d020c7",
+          "question": "How many invalid records are there?",
+          "sql": "SELECT COUNT(*) AS invalid_records FROM sap_bank_migration.silver.bank_master WHERE record_status = 'INVALID'"
+        }
+      ]
+    }
+  }
+}
