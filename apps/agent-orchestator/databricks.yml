@@ -14,6 +14,9 @@ variables:
   llm_endpoint_name:
     description: Model serving endpoint the agent uses (LLM_MODEL env)
     default: 'databricks-meta-llama-3-3-70b-instruct'
+  experiment_id:
+    description: MLflow experiment for agent traces (MLFLOW_EXPERIMENT_ID env)
+    default: '4450151317111804'   # dev
 
 resources:
   apps:
@@ -47,7 +50,7 @@ resources:
       resources:
         - name: 'experiment'
           experiment:
-            experiment_id: "4450151317111804"
+            experiment_id: '${var.experiment_id}'
             permission: 'CAN_EDIT'
 
         # NOTE: grants the app's service principal CAN_QUERY on the LLM endpoint so
@@ -82,6 +85,7 @@ targets:
       genie_space_id: '<QA-GENIE-SPACE-ID>'
       genie_space_name: 'SAP Bank Master Migration Assistant (QA)'
       llm_endpoint_name: 'databricks-meta-llama-3-3-70b-instruct'
+      experiment_id: '<QA-EXPERIMENT-ID>'
     resources:
       apps:
         agent_openai_agents_sdk:
@@ -95,6 +99,7 @@ targets:
       genie_space_id: '<PROD-GENIE-SPACE-ID>'
       genie_space_name: 'SAP Bank Master Migration Assistant (PROD)'
       llm_endpoint_name: 'databricks-meta-llama-3-3-70b-instruct'
+      experiment_id: '<PROD-EXPERIMENT-ID>'
     resources:
       apps:
         agent_openai_agents_sdk:
